@@ -270,7 +270,7 @@ function commentNode(c, q) {
   const row = el("div", "cmt");
   row.appendChild(avatarNode(c.byId, c.by));
   const m = el("div", "main");
-  const who = el("div", "who" + (c.byId === DATA.selfId ? " me" : ""), c.byId === DATA.selfId ? DATA.name : c.by);
+  const who = el("div", "who" + (c.byId === DATA.selfId ? " me" : ""), c.byId === DATA.selfId ? (DATA.nick || DATA.name) : c.by);
   who.appendChild(el("small", null, fmt(c.at)));
   m.appendChild(who);
   if (c.parentBody) m.appendChild(withMarks("parent", (c.parentBy ? c.parentBy + " · " : "") + c.parentBody, q));
@@ -305,7 +305,7 @@ function mineGroups() {
   const g = [];
   for (const p of DATA.posts) {
     const c = (p.comments || []).filter(c => c.byId === DATA.selfId);
-    if (c.length) g.push({postAuthor: DATA.name, postAuthorId: DATA.selfId, postAt: p.at, postBody: p.body, own: true, mine: c});
+    if (c.length) g.push({postAuthor: DATA.nick || DATA.name, postAuthorId: DATA.selfId, postAt: p.at, postBody: p.body, own: true, mine: c});
   }
   for (const o of DATA.other || []) g.push({...o, own: false});
   g.forEach(x => x.last = x.mine.reduce((m, c) => c.at > m ? c.at : m, ""));
@@ -344,7 +344,7 @@ function authorRow(id, name, at) {
 
 function renderPost(p, q) {
   const a = el("article");
-  a.appendChild(authorRow(DATA.selfId, DATA.name, p.at));
+  a.appendChild(authorRow(DATA.selfId, DATA.nick || DATA.name, p.at));
   if (p.body) a.appendChild(bodyWithMarks(p.body, q));
   const media = [...(p.video ? [p.video] : []), ...p.images];
   if (media.length) a.appendChild(carousel(media));

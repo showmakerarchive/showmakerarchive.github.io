@@ -36,7 +36,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("data"); ap.add_argument("src"); ap.add_argument("out")
     ap.add_argument("--name", required=True); ap.add_argument("--self-id", required=True)
-    ap.add_argument("--limit", type=int)
+    ap.add_argument("--limit", type=int); ap.add_argument("--nick")
     a = ap.parse_args()
     pw = os.environ.get("ARCHIVE_PASSWORD") or sys.exit("ARCHIVE_PASSWORD not set")
 
@@ -89,11 +89,11 @@ def main():
         other.append({"postId": o["postId"], "postAuthor": o["postAuthor"], "postAuthorId": o["postAuthorId"],
                       "postAt": o["postAt"], "postBody": (o.get("postBody") or "").rstrip(),
                       "images": imgs_of(o["postId"], len(o.get("postImages") or [])),
-                      "mine": [cm({**c, "by": a.name, "byId": a.self_id}) for c in o["mine"]]})
+                      "mine": [cm({**c, "by": a.nick or a.name, "byId": a.self_id}) for c in o["mine"]]})
 
     avatars = {k: b64(open(os.path.join(av_dir, f), "rb").read()) for k, f in afiles.items()}
     self_avatar = avatars.get(a.self_id) or ""
-    payload = {"name": a.name, "selfId": a.self_id, "avatar": self_avatar, "avatars": avatars,
+    payload = {"name": a.name, "nick": a.nick or a.name, "selfId": a.self_id, "avatar": self_avatar, "avatars": avatars,
                "posts": out_posts, "other": other}
     open(os.path.join(vault, "data.bin"), "wb").write(
         enc(mk, "data", json.dumps(payload, ensure_ascii=False).encode()))
