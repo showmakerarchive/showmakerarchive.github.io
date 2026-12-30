@@ -74,7 +74,7 @@ def main():
     def imgs_of(pid, n): return [put(mfiles[f"{pid}_{i + 1:02d}"]) for i in range(n)]
 
     def cm(c):
-        return {"at": c["at"], "by": c.get("by") or "", "byId": c.get("byId") or a.self_id, "body": c.get("body") or "",
+        return {"id": c.get("id"), "at": c["at"], "by": c.get("by") or "", "byId": c.get("byId") or a.self_id, "body": c.get("body") or "",
                 "parentBody": c.get("parentBody"), "parentBy": c.get("parentBy")}
 
     posts = sorted(D["posts"], key=lambda p: p["publishedAt"], reverse=True)
