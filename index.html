@@ -88,6 +88,12 @@
   .ctx { margin:0 20px; padding:12px 14px; border-radius:12px; background:var(--media-bg); }
   .ctx .body { padding:8px 0 0; font-size:14px; line-height:1.6; }
   .ctx .author { padding:0; }
+  .mineg { padding:20px 0 22px; }
+  .ghead { padding:0 20px; }
+  .gtitle { color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .gbody { margin-top:4px; font-size:14px; line-height:1.5; color:var(--fg); overflow:hidden; display:-webkit-box;
+           -webkit-line-clamp:2; -webkit-box-orient:vertical; word-break:keep-all; overflow-wrap:anywhere; }
+  .mineg .cmts { margin-top:12px; }
   header.site h1 { font-size:18px; margin:0; }
   header.site .sub { color:var(--muted); font-size:12px; margin-top:2px; }
   header.site button { background:none; border:1px solid var(--line); color:var(--muted); border-radius:999px;
@@ -264,7 +270,7 @@ function commentNode(c, q) {
   const row = el("div", "cmt");
   row.appendChild(avatarNode(c.byId, c.by));
   const m = el("div", "main");
-  const who = el("div", "who" + (c.byId === DATA.selfId ? " me" : ""), c.by);
+  const who = el("div", "who" + (c.byId === DATA.selfId ? " me" : ""), c.byId === DATA.selfId ? DATA.name : c.by);
   who.appendChild(el("small", null, fmt(c.at)));
   m.appendChild(who);
   if (c.parentBody) m.appendChild(withMarks("parent", (c.parentBy ? c.parentBy + " · " : "") + c.parentBody, q));
@@ -273,12 +279,11 @@ function commentNode(c, q) {
   return row;
 }
 
-function commentsBox(list, q, title) {
+function commentsBox(list, q, title, SHOW = 5, newestFirst = false) {
   const box = el("div", "cmts");
   if (title) box.appendChild(el("h3", null, title));
-  const sorted = [...list].sort((a, b) => a.at.localeCompare(b.at));
+  const sorted = [...list].sort((a, b) => newestFirst ? b.at.localeCompare(a.at) : a.at.localeCompare(b.at));
   const matchFirst = q ? sorted.filter(c => matchComment(c, q)) : [];
-  const SHOW = 5;
   const initial = q && matchFirst.length ? matchFirst : sorted.slice(0, SHOW);
   initial.forEach(c => box.appendChild(commentNode(c, q)));
   const rest = sorted.filter(c => !initial.includes(c));
@@ -294,7 +299,20 @@ const matchComment = (c, q) => norm(c.body).includes(q) || norm(c.parentBody).in
 const matchPost = (p, q) => norm(p.body).includes(q) || fmt(p.at).includes(q) || (p.comments || []).some(c => matchComment(c, q));
 const matchOther = (o, q) => norm(o.postBody).includes(q) || norm(o.postAuthor).includes(q) || fmt(o.postAt).includes(q) || o.mine.some(c => matchComment(c, q));
 
-function source() { return VIEW === "posts" ? DATA.posts : (DATA.other || []); }
+let MINE = null;
+function mineGroups() {
+  if (MINE) return MINE;
+  const g = [];
+  for (const p of DATA.posts) {
+    const c = (p.comments || []).filter(c => c.byId === DATA.selfId);
+    if (c.length) g.push({postAuthor: DATA.name, postAuthorId: DATA.selfId, postAt: p.at, postBody: p.body, own: true, mine: c});
+  }
+  for (const o of DATA.other || []) g.push({...o, own: false});
+  g.forEach(x => x.last = x.mine.reduce((m, c) => c.at > m ? c.at : m, ""));
+  g.sort((a, b) => b.last.localeCompare(a.last));
+  return MINE = g;
+}
+function source() { return VIEW === "posts" ? DATA.posts : mineGroups(); }
 
 function applyFilter() {
   const q = norm(QUERY.trim());
@@ -304,8 +322,10 @@ function applyFilter() {
   shown = 0;
   document.getElementById("feed").replaceChildren();
   const filtering = q || YEAR !== "all";
-  const label = VIEW === "posts" ? "게시물" : "댓글 단 글";
-  document.getElementById("sub").textContent = filtering ? `${LIST.length}개 찾음 · 전체 ${src.length}개` : `${label} ${src.length}개`;
+  const nC = l => l.reduce((a, g) => a + g.mine.length, 0);
+  document.getElementById("sub").textContent = VIEW === "posts"
+    ? (filtering ? `${LIST.length}개 찾음 · 전체 ${src.length}개` : `게시물 ${src.length}개`)
+    : (filtering ? `댓글 ${nC(LIST.map(g => ({mine: q ? g.mine.filter(c => matchComment(c, q)) : g.mine})))}개 찾음` : `댓글 ${nC(src)}개`);
   if (!LIST.length) {
     document.getElementById("feed").appendChild(el("div", "empty", "찾는 글이 없어요"));
     document.getElementById("more").hidden = true;
@@ -340,13 +360,14 @@ function renderPost(p, q) {
 }
 
 function renderOther(o, q) {
-  const a = el("article");
-  const ctx = el("div", "ctx");
-  ctx.appendChild(authorRow(o.postAuthorId, o.postAuthor, o.postAt));
-  if (o.postBody) ctx.appendChild(bodyWithMarks(o.postBody, q));
-  a.appendChild(ctx);
-  if (o.images && o.images.length) a.appendChild(carousel(o.images));
-  a.appendChild(commentsBox(o.mine, q, `${DATA.name}의 댓글`));
+  const a = el("article", "mineg");
+  const head = el("div", "ghead");
+  head.appendChild(el("div", "gtitle", `${o.postAuthor} 글` + " · " + fmt(o.postAt)));
+  const first = (o.postBody || "").split("\n").map(x => x.trim()).filter(Boolean).slice(0, 2).join(" ");
+  if (first) head.appendChild(withMarks("gbody", first, q));
+  a.appendChild(head);
+  const list = q ? o.mine.filter(c => matchComment(c, q)) : o.mine;
+  a.appendChild(commentsBox(list.length ? list : o.mine, q, "", 20, true));
   return a;
 }
 
@@ -367,12 +388,12 @@ function setupFilters() {
     box.appendChild(b);
   };
   mk("전체", "all"); years.forEach(y => mk(y, y));
-  if (DATA.other && DATA.other.length) {
+  if (mineGroups().length) {
     const v = document.getElementById("views"); v.hidden = false;
     const mv = (label, val) => { const b = el("button", val === VIEW ? "on" : "", label); b.type = "button";
       b.onclick = () => { VIEW = val; v.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); applyFilter(); scrollTo({top:0}); };
       v.appendChild(b); };
-    mv("글", "posts"); mv(`다른 선수 글에 남긴 댓글 ${DATA.other.length}`, "other");
+    mv("글", "posts"); mv(`${DATA.name}가 남긴 댓글`, "other");
   }
   const q = document.getElementById("q"), clr = document.getElementById("qclear");
   let t;
